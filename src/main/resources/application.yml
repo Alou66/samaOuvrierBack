@@ -1,0 +1,113 @@
+server:
+  port: 8050
+
+spring:
+  application:
+    name: samaOuvrier
+
+  # ── Import du fichier .env (développement local) ───────────────────────────
+  # Spring Boot parse .env comme un fichier .properties (KEY=VALUE, commentaires #).
+  # "optional:" — le démarrage ne plante pas si .env est absent (prod, CI/CD).
+  # Les variables d'environnement OS ont toujours la priorité sur ce fichier.
+  config:
+    import: "optional:file:.env[.properties]"
+
+  # ── Base de données PostgreSQL ──────────────────────────────────────────────
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/samaouvrier1}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  # ── JPA / Hibernate ────────────────────────────────────────────────────────
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        default_schema: public
+
+  # ── Flyway ─────────────────────────────────────────────────────────────────
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+  # ── Jackson 3 (Spring Boot 4) ──────────────────────────────────────────────
+  jackson:
+    use-jackson2-defaults: true
+    default-property-inclusion: non_null
+
+  # ── Upload multipart ───────────────────────────────────────────────────────
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 30MB
+
+# ── JWT ────────────────────────────────────────────────────────────────────────
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+# ── Seed du compte ADMIN au démarrage (ignoré si un ADMIN existe déjà) ──────────
+app:
+  admin:
+    nom: ${ADMIN_NOM:Administrateur}
+    email: ${ADMIN_EMAIL:admin@samaouvrier.sn}
+    password: ${ADMIN_PASSWORD:}
+    telephone: ${ADMIN_TELEPHONE:}
+    ville: ${ADMIN_VILLE:}
+
+# ── Cloudinary ─────────────────────────────────────────────────────────────────
+cloudinary:
+  cloud-name: ${CLOUDINARY_CLOUD_NAME}
+  api-key: ${CLOUDINARY_API_KEY}
+  api-secret: ${CLOUDINARY_API_SECRET}
+
+# ── CORS ───────────────────────────────────────────────────────────────────────
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,http://localhost:3004}
+
+# ── Rate limiting (endpoints d'authentification, par IP) ────────────────────────
+rate-limit:
+  login:
+    capacity: ${RATE_LIMIT_LOGIN_CAPACITY:5}
+    period: ${RATE_LIMIT_LOGIN_PERIOD:1m}
+  register:
+    capacity: ${RATE_LIMIT_REGISTER_CAPACITY:3}
+    period: ${RATE_LIMIT_REGISTER_PERIOD:1h}
+
+# ── Swagger / OpenAPI ──────────────────────────────────────────────────────────
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+# ── Logging ────────────────────────────────────────────────────────────────────
+logging:
+  level:
+    sn.samaouvrier: DEBUG
+    org.springframework.security: INFO
+    org.flywaydb: INFO
+
+---
+# Profil production (activer avec : spring.profiles.active=prod)
+spring:
+  config:
+    activate:
+      on-profile: prod
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    sn.samaouvrier: INFO
+    org.springframework.security: WARN
