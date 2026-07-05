@@ -10,6 +10,7 @@ import sn.samaouvrier.entity.WorkerProfile;
 import sn.samaouvrier.enums.VerificationStatus;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 public interface WorkerProfileRepository extends JpaRepository<WorkerProfile, Long> {
@@ -68,4 +69,17 @@ public interface WorkerProfileRepository extends JpaRepository<WorkerProfile, Lo
     void recalculateNote(@Param("workerId") Long workerId);
 
     Optional<WorkerProfile> findByUserEmail(String email);
+
+    // Ouvriers à notifier lorsqu'une nouvelle demande correspondant à leur métier
+    // et leur ville est publiée : approuvés, disponibles, non suspendus.
+    @Query("""
+        SELECT wp FROM WorkerProfile wp
+        JOIN FETCH wp.user u
+        WHERE wp.verificationStatus = sn.samaouvrier.enums.VerificationStatus.APPROVED
+          AND wp.isAvailable = true
+          AND u.isSuspended = false
+          AND wp.metier = :metier
+          AND u.ville = :ville
+        """)
+    List<WorkerProfile> findMatchingAvailableWorkers(@Param("metier") String metier, @Param("ville") String ville);
 }

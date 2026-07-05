@@ -39,6 +39,7 @@ public class WorkerService {
     private final MissionRepository       missionRepository;
     private final CloudinaryService       cloudinaryService;
     private final UserMapper              userMapper;
+    private final EmailService            emailService;
 
     public PageResponse<UserResponse> getApprovedWorkers(
             String metier, String ville, Boolean isAvailable, BigDecimal noteMin, Pageable pageable
@@ -90,6 +91,9 @@ public class WorkerService {
         wp.setVerified(true);
         wp.setRejectionReason(null);
         workerProfileRepository.save(wp);
+
+        sendApprovalEmailAfterCommit(wp.getUser().getEmail(), wp.getUser().getNom());
+
         return userMapper.toFullResponse(wp.getUser(), wp);
     }
 
@@ -134,7 +138,35 @@ public class WorkerService {
             });
         }
 
+        sendRejectionEmailAfterCommit(wp.getUser().getEmail(), wp.getUser().getNom(), req.getReason());
+
         return userMapper.toFullResponse(wp.getUser(), wp);
+    }
+
+    private void sendApprovalEmailAfterCommit(String email, String nom) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                emailService.send(email, nom, "Votre dossier a été approuvé",
+                        "<p>Bonjour " + nom + ",</p>" +
+                        "<p>Bonne nouvelle : votre dossier ouvrier vient d'être approuvé par notre équipe.</p>" +
+                        "<p>Vous pouvez désormais vous connecter et recevoir des demandes de clients.</p>" +
+                        "<p>L'équipe Sama Ouvrier</p>");
+            }
+        });
+    }
+
+    private void sendRejectionEmailAfterCommit(String email, String nom, String reason) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                emailService.send(email, nom, "Votre dossier n'a pas été approuvé",
+                        "<p>Bonjour " + nom + ",</p>" +
+                        "<p>Nous sommes désolés de vous informer que votre dossier ouvrier n'a pas été approuvé.</p>" +
+                        (reason != null ? "<p>Motif : \"" + reason + "\"</p>" : "") +
+                        "<p>L'équipe Sama Ouvrier</p>");
+            }
+        });
     }
 
     private void deleteDocumentsFromCloudinary(Long workerId, List<String> documentUrls) {

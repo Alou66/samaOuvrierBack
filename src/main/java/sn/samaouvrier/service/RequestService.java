@@ -19,11 +19,13 @@ import sn.samaouvrier.enums.RequestStatus;
 import sn.samaouvrier.exception.BusinessException;
 import sn.samaouvrier.exception.ResourceNotFoundException;
 import sn.samaouvrier.exception.UnauthorizedException;
+import sn.samaouvrier.entity.WorkerProfile;
 import sn.samaouvrier.mapper.RequestMapper;
 import sn.samaouvrier.repository.MissionRepository;
 import sn.samaouvrier.repository.ProposalRepository;
 import sn.samaouvrier.repository.RequestRepository;
 import sn.samaouvrier.repository.UserRepository;
+import sn.samaouvrier.repository.WorkerProfileRepository;
 import sn.samaouvrier.util.SecurityUtils;
 
 import java.time.Instant;
@@ -36,13 +38,15 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class RequestService {
 
-    private final RequestRepository  requestRepository;
-    private final UserRepository     userRepository;
-    private final CloudinaryService  cloudinaryService;
-    private final RequestMapper      requestMapper;
-    private final MetierService      metierService;
-    private final ProposalRepository proposalRepository;
-    private final MissionRepository  missionRepository;
+    private final RequestRepository       requestRepository;
+    private final UserRepository          userRepository;
+    private final CloudinaryService       cloudinaryService;
+    private final RequestMapper           requestMapper;
+    private final MetierService           metierService;
+    private final ProposalRepository      proposalRepository;
+    private final MissionRepository       missionRepository;
+    private final WorkerProfileRepository workerProfileRepository;
+    private final EmailService            emailService;
 
     @Transactional
     public RequestResponse createRequest(CreateRequestDto dto) {
@@ -68,7 +72,37 @@ public class RequestService {
             request.addPhoto(photoUrl);
         }
 
-        return requestMapper.toResponse(requestRepository.save(request));
+        request = requestRepository.save(request);
+
+        sendNewRequestEmailsAfterCommit(request, client);
+
+        return requestMapper.toResponse(request);
+    }
+
+    private void sendNewRequestEmailsAfterCommit(Request request, User client) {
+        String metier = request.getMetier();
+        String ville  = request.getVille();
+        List<WorkerProfile> matchingWorkers = workerProfileRepository.findMatchingAvailableWorkers(metier, ville);
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                emailService.send(client.getEmail(), client.getNom(), "Votre demande a bien été enregistrée",
+                        "<p>Bonjour " + client.getNom() + ",</p>" +
+                        "<p>Votre demande (" + metier + " à " + ville + ") a bien été enregistrée.</p>" +
+                        "<p>Vous recevrez un email dès qu'un ouvrier vous fera une proposition.</p>" +
+                        "<p>L'équipe Sama Ouvrier</p>");
+
+                for (WorkerProfile wp : matchingWorkers) {
+                    User worker = wp.getUser();
+                    emailService.send(worker.getEmail(), worker.getNom(), "Nouvelle demande disponible près de chez vous",
+                            "<p>Bonjour " + worker.getNom() + ",</p>" +
+                            "<p>Une nouvelle demande de type \"" + metier + "\" vient d'être publiée à " + ville + ".</p>" +
+                            "<p>Connectez-vous à Sama Ouvrier pour la consulter et proposer vos services.</p>" +
+                            "<p>L'équipe Sama Ouvrier</p>");
+                }
+            }
+        });
     }
 
     public List<RequestResponse> getMyRequests() {

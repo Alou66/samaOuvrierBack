@@ -42,6 +42,7 @@ public class AuthService {
     private final UserMapper              userMapper;
     private final MetierService           metierService;
     private final CityService             cityService;
+    private final EmailService            emailService;
 
     public AuthResponse login(LoginRequest req) {
         User user = userRepository.findByEmail(req.getEmail())
@@ -104,6 +105,8 @@ public class AuthService {
                 .build();
 
         user = userRepository.save(user);
+
+        sendWelcomeEmailAfterCommit(user.getEmail(), user.getNom());
 
         return AuthResponse.builder()
                 .token(jwtService.generateToken(user))
@@ -174,6 +177,34 @@ public class AuthService {
                 .build();
 
         workerProfileRepository.save(profile);
+
+        sendWorkerRegistrationEmailAfterCommit(user.getEmail(), user.getNom());
+    }
+
+    private void sendWelcomeEmailAfterCommit(String email, String nom) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                emailService.send(email, nom, "Bienvenue sur Sama Ouvrier",
+                        "<p>Bonjour " + nom + ",</p>" +
+                        "<p>Bienvenue sur Sama Ouvrier ! Votre compte a bien été créé.</p>" +
+                        "<p>Vous pouvez dès maintenant publier une demande et recevoir des propositions d'ouvriers qualifiés.</p>" +
+                        "<p>L'équipe Sama Ouvrier</p>");
+            }
+        });
+    }
+
+    private void sendWorkerRegistrationEmailAfterCommit(String email, String nom) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                emailService.send(email, nom, "Bienvenue sur Sama Ouvrier",
+                        "<p>Bonjour " + nom + ",</p>" +
+                        "<p>Bienvenue sur Sama Ouvrier ! Votre inscription a bien été reçue.</p>" +
+                        "<p>Votre dossier est en cours de vérification par notre équipe. Vous serez notifié par email dès qu'il aura été approuvé.</p>" +
+                        "<p>L'équipe Sama Ouvrier</p>");
+            }
+        });
     }
 
     private String uploadTracked(MultipartFile file, String folder, List<String> uploadedUrls) {
