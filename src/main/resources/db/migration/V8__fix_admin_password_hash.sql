@@ -5,3 +5,4 @@
 UPDATE users
 SET password_hash = '$2a$10$6F8Ig.G2v.NiVcCiJZ1I0OiowGYIDv2Vj78KeN3Wik/2/0XSN4pIy'
 WHERE email = 'admin1@samaouvrier.sn';
+    

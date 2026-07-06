@@ -16,6 +16,7 @@ import sn.samaouvrier.entity.RequestPhoto;
 import sn.samaouvrier.entity.User;
 import sn.samaouvrier.enums.ProposalStatus;
 import sn.samaouvrier.enums.RequestStatus;
+import sn.samaouvrier.enums.VerificationStatus;
 import sn.samaouvrier.exception.BusinessException;
 import sn.samaouvrier.exception.ResourceNotFoundException;
 import sn.samaouvrier.exception.UnauthorizedException;
@@ -82,7 +83,8 @@ public class RequestService {
     private void sendNewRequestEmailsAfterCommit(Request request, User client) {
         String metier = request.getMetier();
         String ville  = request.getVille();
-        List<WorkerProfile> matchingWorkers = workerProfileRepository.findMatchingAvailableWorkers(metier, ville);
+        List<WorkerProfile> matchingWorkers = workerProfileRepository.findMatchingAvailableWorkers(
+                metier, ville, VerificationStatus.APPROVED);
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override

@@ -72,14 +72,23 @@ public interface WorkerProfileRepository extends JpaRepository<WorkerProfile, Lo
 
     // Ouvriers à notifier lorsqu'une nouvelle demande correspondant à leur métier
     // et leur ville est publiée : approuvés, disponibles, non suspendus.
+    // Note : le statut est passé en paramètre lié (et non en littéral d'énum dans
+    // le JPQL) car Hibernate résout le nom du type PostgreSQL d'un littéral d'énum
+    // à partir du simple name de la classe Java (ex. "VerificationStatus" replié en
+    // "verificationstatus" par Postgres), en ignorant le columnDefinition de
+    // l'entité — ce qui ne correspond pas au type "verification_status" créé par
+    // la migration et provoque une erreur "type ... does not exist" à l'exécution.
     @Query("""
         SELECT wp FROM WorkerProfile wp
         JOIN FETCH wp.user u
-        WHERE wp.verificationStatus = sn.samaouvrier.enums.VerificationStatus.APPROVED
+        WHERE wp.verificationStatus = :status
           AND wp.isAvailable = true
           AND u.isSuspended = false
           AND wp.metier = :metier
           AND u.ville = :ville
         """)
-    List<WorkerProfile> findMatchingAvailableWorkers(@Param("metier") String metier, @Param("ville") String ville);
+    List<WorkerProfile> findMatchingAvailableWorkers(
+            @Param("metier") String metier,
+            @Param("ville") String ville,
+            @Param("status") VerificationStatus status);
 }
